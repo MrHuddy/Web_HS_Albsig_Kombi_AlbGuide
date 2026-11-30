@@ -48,36 +48,9 @@
 
             <section aria-labelledby="places-list-heading">
                 <h3 id="places-list-heading">Gefundene Orte</h3>
+                <p id="places-message" role="status">Orte werden geladen...</p>
                 <ul id="places-list">
-                    <!-- Eintrag 1 -->
-                    <li>
-                        <article data-place-id="schlossbergturm" data-category="kultur">
-                            <div class="place-header">
-                                <h4>Schlussbergturm</h4>
-                                <button type="button" class="favorite-btn" onclick="toggleFavorite('schlossbergturm')" aria-label="Favorit umschalten" title="Zu Favoriten hinzufügen">
-                                    ★
-                                </button>
-                            </div>
-                            <p><strong>Kategorie:</strong> Kultur & Geschichte</p>
-                            <p>Historische Burganlage mit schönem Blick über die Stadt.</p>
-                            <button type="button" class="show-map-btn" onclick="openDetailsFor('schlossbergturm', 'Schlossbergturm', 'Kultur & Geschichte', 'Historische Schlossturm mit schönem Blick über die Stadt.', 'img/schlossbergturm.jpg')">Auf Karte anzeigen</button>
-                        </article>
-                    </li>
-
-                    <!-- Eintrag 2 -->
-                    <li>
-                        <article data-place-id="irish-pub-ebingen" data-category="gastro">
-                            <div class="place-header">
-                                <h4>Irish Pub Ebingen</h4>
-                                <button type="button" class="favorite-btn" onclick="toggleFavorite('irish-pub-ebingen')" aria-label="Favorit umschalten" title="Zu Favoriten hinzufügen">
-                                    ★
-                                </button>
-                            </div>
-                            <p><strong>Kategorie:</strong> Essen & Trinken</p>
-                            <p>Gemütlicher Pub in Ebingen mit Getränken und Snacks.</p>
-                            <button type="button" class="show-map-btn" onclick="openDetailsFor('irish-pub-ebingen', 'Irish Pub Ebingen', 'Essen & Trinken', 'Gemütlicher Pub in Ebingen mit Getränken und Snacks.', 'img/IrishPub.png')">Auf Karte anzeigen</button>
-                        </article>
-                    </li>
+                    <!-- Wird von app.js mit den Orten aus der Datenbank gefüllt -->
                 </ul>
             </section>
         </section>

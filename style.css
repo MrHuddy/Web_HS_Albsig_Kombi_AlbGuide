@@ -483,3 +483,14 @@ footer {
     color: red;
     font-weight: bold;
 }
+
+/* Meldung über der Ortsliste (laden, keine Treffer, Fehler) */
+#places-message {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+#places-message.error {
+    color: red;
+    font-weight: bold;
+}

@@ -101,7 +101,7 @@ function openDetailsFor(placeId, title, category, description, imgSrc) {
     details.setAttribute("data-current-place-id", placeId);
 
     document.getElementById("details-title").textContent = title;
-    document.getElementById("details-category").innerHTML = `<strong>Kategorie:</strong> ${category}`;
+    document.getElementById("details-category").innerHTML = `<strong>Kategorie:</strong> ${escapeHtml(category)}`;
     document.getElementById("details-description").textContent = description;
     if (imgSrc) {
         document.getElementById("details-img").src = imgSrc;
@@ -119,27 +119,37 @@ function closeDetails() {
 // ==========================================
 // REST-API: DATEN LADEN & RENDERN (GET)
 // ==========================================
+let ladefehler = false;
+
+// Zeigt eine Meldung über der Ortsliste an, ein leerer Text blendet sie aus
+function zeigeListenMeldung(text, typ = "") {
+    const message = document.getElementById("places-message");
+    message.textContent = text;
+    message.className = typ;
+    message.hidden = text === "";
+}
+
 async function loadPlacesFromAPI() {
     try {
         const response = await fetch("/api/places");
         if (!response.ok) throw new Error("Fehler beim Abrufen");
 
         const places = await response.json();
+        ladefehler = false;
         renderPlaces(places);
+        // Eingestellte Suche und Kategorie auch nach dem Neuladen anwenden
+        filterPlaces();
     } catch (err) {
         console.error("Ladefehler:", err);
-        document.getElementById("places-list").innerHTML = "<li>Fehler beim Laden der Orte aus der Datenbank.</li>";
+        ladefehler = true;
+        document.getElementById("places-list").innerHTML = "";
+        zeigeListenMeldung("Die Orte konnten nicht geladen werden. Bitte lade die Seite neu.", "error");
     }
 }
 
 function renderPlaces(places) {
     const list = document.getElementById("places-list");
     list.innerHTML = "";
-
-    if (places.length === 0) {
-        list.innerHTML = "<li>Keine Orte vorhanden.</li>";
-        return;
-    }
 
     const favs = getFavorites();
 
@@ -152,20 +162,30 @@ function renderPlaces(places) {
                 <div class="place-header">
                     <h4>${escapeHtml(place.title)}</h4>
                     <button type="button" class="favorite-btn ${isFav ? 'active' : ''}" 
-                            onclick="toggleFavorite('${escapeHtml(place.slug)}')" 
                             aria-label="${isFav ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}" 
                             title="${isFav ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}">
                         ★
                     </button>
                 </div>
-                <p><strong>Kategorie:</strong> ${formatCategory(place.category)}</p>
+                <p><strong>Kategorie:</strong> ${escapeHtml(formatCategory(place.category))}</p>
                 <p>${escapeHtml(place.description)}</p>
-                <button type="button" class="show-map-btn" 
-                        onclick="openDetailsFor('${escapeHtml(place.slug)}', '${escapeHtml(place.title)}', '${formatCategory(place.category)}', '${escapeHtml(place.description)}', '${escapeHtml(place.image_url)}')">
+                <button type="button" class="show-map-btn">
                     Auf Karte anzeigen
                 </button>
             </article>
         `;
+
+        // Nur diese Texte werden von der Suche berücksichtigt (nicht die Button-Beschriftungen)
+        li.querySelector("article").dataset.searchText =
+            [place.title, formatCategory(place.category), place.description].join("\n").toLowerCase();
+
+        // Klicks per addEventListener verbinden: So werden Texte aus der Datenbank
+        // nie als JavaScript ausgeführt (auch nicht bei Anführungszeichen oder Zeilenumbrüchen)
+        li.querySelector(".favorite-btn").addEventListener("click", () => toggleFavorite(place.slug));
+        li.querySelector(".show-map-btn").addEventListener("click", () => {
+            openDetailsFor(place.slug, place.title, formatCategory(place.category), place.description, place.image_url);
+        });
+
         list.appendChild(li);
     });
 }
@@ -191,17 +211,23 @@ function escapeHtml(text) {
 // FILTERUNG
 // ==========================================
 function filterPlaces() {
+    // Bei einem Ladefehler bleibt die Fehlermeldung stehen
+    if (ladefehler) return;
+
     const query = (document.getElementById("search").value || "").toLowerCase().trim();
     const category = document.getElementById("category-filter").value;
     const favs = getFavorites();
 
-    document.querySelectorAll("#places-list li").forEach(li => {
+    const entries = document.querySelectorAll("#places-list li");
+    let treffer = 0;
+
+    entries.forEach(li => {
         const article = li.querySelector("article");
         if (!article) return;
 
         const placeId = article.getAttribute("data-place-id");
         const placeCategory = article.getAttribute("data-category") || "";
-        const text = article.textContent.toLowerCase();
+        const text = article.dataset.searchText || "";
 
         const matchesQuery = query === "" || text.includes(query);
         let matchesCategory = true;
@@ -212,8 +238,18 @@ function filterPlaces() {
             matchesCategory = (placeCategory === category);
         }
 
-        li.style.display = (matchesQuery && matchesCategory) ? "" : "none";
+        const sichtbar = matchesQuery && matchesCategory;
+        li.style.display = sichtbar ? "" : "none";
+        if (sichtbar) treffer++;
     });
+
+    if (entries.length === 0) {
+        zeigeListenMeldung("Es sind noch keine Orte vorhanden.");
+    } else if (treffer === 0) {
+        zeigeListenMeldung("Keine passenden Orte gefunden.");
+    } else {
+        zeigeListenMeldung("");
+    }
 }
 
 // ==========================================
