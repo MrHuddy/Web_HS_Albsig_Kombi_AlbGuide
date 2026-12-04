@@ -171,6 +171,7 @@ app.post("/api/places", (req, res) =>{
             longitude: lngNum,
             }
         });
+        console.log(image_url)
     } catch (error) {
         console.error('Fehler bei POST /api/places:', error);
         res.status(500).json({ success: false, error: 'Datenbankfehler beim Speichern.' });
