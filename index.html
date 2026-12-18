@@ -28,12 +28,12 @@
             <form id="search-form" onsubmit="event.preventDefault(); filterPlaces();">
                 <div>
                     <label for="search">Suchbegriff:</label>
-                    <input type="search" id="search" name="q" placeholder="z. B. Schloss, Pub..." oninput="filterPlaces()">
+                    <input type="search" id="search" name="q" placeholder="z. B. Schloss, Pub...">
                 </div>
 
                 <div>
                     <label for="category-filter">Kategorie:</label>
-                    <select id="category-filter" name="category" onchange="filterPlaces()">
+                    <select id="category-filter" name="category">
                         <option value="">Alle Kategorien</option>
                         <option value="natur">Natur & Wandern</option>
                         <option value="kultur">Kultur & Geschichte</option>
@@ -50,7 +50,7 @@
                 <h3 id="places-list-heading">Gefundene Orte</h3>
                 <p id="places-message" role="status">Orte werden geladen...</p>
                 <ul id="places-list">
-                    <!-- Wird von app.js mit den Orten aus der Datenbank gefüllt -->
+                    <!-- Wird von app.js mit den 25 Orten aus der Datenbank gefüllt -->
                 </ul>
             </section>
         </section>
@@ -58,28 +58,27 @@
         <!-- Bereich für die interaktive Karte -->
         <section aria-labelledby="map-heading">
             <h2 id="map-heading">Interaktive Karte</h2>
-            <!-- Hier wird später die Leaflet-Karte per JavaScript eingehängt -->
-            <div id="map" onclick="openDetailsFor('irish-pub-ebingen', 'Irish Pub Ebingen', 'Essen & Trinken', 'Gemütlicher Pub in Ebingen mit Getränken und Snacks.', 'img/IrishPub.png')">
+            <div id="map" onclick="openDetailsFor('schlossbergturm-ebingen', 'Schlossbergturm Ebingen', 'Aussichtspunkt', 'Aussichtsturm auf dem Schlossberg mit Panoramablick über Ebingen.', 'img/schlossbergturm.jpg')">
                 <img src="img/EbingenBspKarte.png" alt="Beispielkarte von Ebingen">
-                <p><em>[Kartenbereich - wird in Phase 2 via JavaScript geladen]</em></p>
-                <p>(klicken simuliert Aufrufen einer Aktivität)</p>
+                <p><em>[Kartenbereich - wird in Phase 2 via Leaflet.js geladen]</em></p>
+                <p>(Klicken simuliert das Aufrufen eines Ortes)</p>
             </div>
 
             <!-- Detailbereich -->
-            <article id="place-details" class="hidden" data-current-place-id="irish-pub-ebingen">
+            <article id="place-details" class="hidden" data-current-place-id="">
                 <div id="place-details-header">
                     <div class="details-title-wrapper">
-                        <h3 id="details-title">Irish Pub Ebingen</h3>
+                        <h3 id="details-title"></h3>
                         <button type="button" id="details-fav-btn" class="favorite-btn" onclick="toggleFavoriteFromDetails()" aria-label="Favorit umschalten" title="Zu Favoriten hinzufügen">
                             ★
                         </button>
                     </div>
                     <button type="button" id="close-button" onclick="closeDetails()" aria-label="Details schließen">✕</button>
                 </div>
-                <img id="details-img" src="img/IrishPub.png" alt="Detailbild">
+                <img id="details-img" src="" alt="Detailbild">
                 <div>
-                    <p id="details-category"><strong>Kategorie:</strong> Essen & Trinken</p>
-                    <p id="details-description">Gemütlicher Pub in Ebingen mit Getränken und Snacks.</p>
+                    <p id="details-category"><strong>Kategorie:</strong> </p>
+                    <p id="details-description"></p>
                 </div>
             </article>
         </section>
@@ -87,7 +86,7 @@
         <!-- Formular: Neuen Ort eintragen -->
         <section aria-labelledby="add-place-heading">
             <h2 id="add-place-heading">Neuen Ort vorschlagen</h2>
-            <form id="add-place-form">
+            <form id="add-place-form" enctype="multipart/form-data">
                 <div>
                     <label for="place-title">Name des Ortes *:</label>
                     <input type="text" id="place-title" name="title" required>
@@ -96,11 +95,8 @@
                 <div>
                     <label for="place-category">Kategorie *:</label>
                     <select id="place-category" name="category" required>
-                        <option value="">Bitte wählen...</option>
-                        <option value="natur">Natur & Wandern</option>
-                        <option value="kultur">Kultur & Geschichte</option>
-                        <option value="aussicht">Aussichtspunkt</option>
-                        <option value="gastro">Essen & Trinken</option>
+                        <option value="">Kategorien werden geladen...</option>
+                        <!-- Wird dynamisch aus GET /api/categories befüllt -->
                     </select>
                 </div>
 
@@ -119,12 +115,10 @@
                     <input type="number" step="any" id="place-lng" name="longitude" placeholder="9.028" required>
                 </div>
 
-                <!--<div>
-                    <label for="place-image">Foto (optional):</label>
-                    <input type="file" id="place-image" name="image" accept="image/*">
-                </div>-->
-                 <!-- Foto wird im Prototyp nicht gespeichert, deshalb kein Upload-Feld -->
-                <p>Hinweis: Fotos können in dieser Version noch nicht hochgeladen werden.</p>
+                <div>
+                    <label for="place-image">Foto hochladen (optional, max. 5MB):</label>
+                    <input type="file" id="place-image" name="image" accept="image/jpeg,image/png,image/webp">
+                </div>
 
                 <p id="form-message"></p>
                 <button type="submit">Ort einreichen</button>
@@ -137,7 +131,7 @@
         <p>&copy; 2026 AlbGuide - WebAnwendungen Praktikum</p>
     </footer>
 
-    <!-- JavaSc für Fav und filter -->
+    <!-- JavaScript Logik -->
     <script src="app.js"></script>
 
 </body>

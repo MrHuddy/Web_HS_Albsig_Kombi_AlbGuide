@@ -42,15 +42,15 @@ function saveFavorites(favsArray) {
     setCookie(COOKIE_NAME, JSON.stringify(favsArray), COOKIE_DAYS);
 }
 
-function toggleFavorite(placeId) {
-    if (!placeId) return;
+function toggleFavorite(placeSlug) {
+    if (!placeSlug) return;
     let favs = getFavorites();
-    const index = favs.indexOf(placeId);
+    const index = favs.indexOf(placeSlug);
 
     if (index > -1) {
         favs.splice(index, 1);
     } else {
-        favs.push(placeId);
+        favs.push(placeSlug);
     }
 
     saveFavorites(favs);
@@ -64,9 +64,9 @@ function toggleFavorite(placeId) {
 
 function toggleFavoriteFromDetails() {
     const details = document.getElementById("place-details");
-    const currentId = details.getAttribute("data-current-place-id");
-    if (currentId) {
-        toggleFavorite(currentId);
+    const currentSlug = details.getAttribute("data-current-place-id");
+    if (currentSlug) {
+        toggleFavorite(currentSlug);
     }
 }
 
@@ -74,10 +74,10 @@ function updateAllFavoriteButtons() {
     const favs = getFavorites();
 
     document.querySelectorAll("#places-list article").forEach(article => {
-        const placeId = article.getAttribute("data-place-id");
+        const placeSlug = article.getAttribute("data-place-id");
         const btn = article.querySelector(".favorite-btn");
-        if (btn && placeId) {
-            const isFav = favs.includes(placeId);
+        if (btn && placeSlug) {
+            const isFav = favs.includes(placeSlug);
             btn.classList.toggle("active", isFav);
             btn.setAttribute("aria-label", isFav ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen");
             btn.title = isFav ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen";
@@ -85,10 +85,10 @@ function updateAllFavoriteButtons() {
     });
 
     const details = document.getElementById("place-details");
-    const currentDetailId = details.getAttribute("data-current-place-id");
+    const currentDetailSlug = details.getAttribute("data-current-place-id");
     const detailFavBtn = document.getElementById("details-fav-btn");
-    if (detailFavBtn && currentDetailId) {
-        const isFav = favs.includes(currentDetailId);
+    if (detailFavBtn && currentDetailSlug) {
+        const isFav = favs.includes(currentDetailSlug);
         detailFavBtn.classList.toggle("active", isFav);
     }
 }
@@ -96,12 +96,12 @@ function updateAllFavoriteButtons() {
 // ==========================================
 // DETAILANSICHT
 // ==========================================
-function openDetailsFor(placeId, title, category, description, imgSrc) {
+function openDetailsFor(placeSlug, title, categoryName, description, imgSrc) {
     const details = document.getElementById("place-details");
-    details.setAttribute("data-current-place-id", placeId);
+    details.setAttribute("data-current-place-id", placeSlug);
 
     document.getElementById("details-title").textContent = title;
-    document.getElementById("details-category").innerHTML = `<strong>Kategorie:</strong> ${escapeHtml(category)}`;
+    document.getElementById("details-category").innerHTML = `<strong>Kategorie:</strong> ${escapeHtml(categoryName)}`;
     document.getElementById("details-description").textContent = description;
     if (imgSrc) {
         document.getElementById("details-img").src = imgSrc;
@@ -121,23 +121,44 @@ function closeDetails() {
 // ==========================================
 let ladefehler = false;
 
-// Zeigt eine Meldung über der Ortsliste an, ein leerer Text blendet sie aus
 function zeigeListenMeldung(text, typ = "") {
     const message = document.getElementById("places-message");
+    if (!message) return;
     message.textContent = text;
     message.className = typ;
     message.hidden = text === "";
 }
 
+async function loadCategoriesFromAPI() {
+    try {
+        const response = await fetch("/api/categories");
+        if (!response.ok) return;
+        const categories = await response.json();
+
+        // 1. Formular-Dropdown befüllen
+        const formCategorySelect = document.getElementById("place-category");
+        if (formCategorySelect) {
+            formCategorySelect.innerHTML = '<option value="">Bitte wählen...</option>';
+            categories.forEach(cat => {
+                const opt = document.createElement("option");
+                opt.value = cat.id; // Sendet category_id (1, 2, 3...)
+                opt.textContent = cat.name;
+                formCategorySelect.appendChild(opt);
+            });
+        }
+    } catch (err) {
+        console.error("Fehler beim Laden der Kategorien:", err);
+    }
+}
+
 async function loadPlacesFromAPI() {
     try {
         const response = await fetch("/api/places");
-        if (!response.ok) throw new Error("Fehler beim Abrufen");
+        if (!response.ok) throw new Error("Fehler beim Abrufen der Orte");
 
         const places = await response.json();
         ladefehler = false;
         renderPlaces(places);
-        // Eingestellte Suche und Kategorie auch nach dem Neuladen anwenden
         filterPlaces();
     } catch (err) {
         console.error("Ladefehler:", err);
@@ -155,10 +176,12 @@ function renderPlaces(places) {
 
     places.forEach(place => {
         const isFav = favs.includes(place.slug);
+        const categorySlug = place.category_slug || "";
+        const categoryName = place.category_name || "Unbekannt";
         const li = document.createElement("li");
 
         li.innerHTML = `
-            <article data-place-id="${escapeHtml(place.slug)}" data-category="${escapeHtml(place.category)}">
+            <article data-place-id="${escapeHtml(place.slug)}" data-category="${escapeHtml(categorySlug)}">
                 <div class="place-header">
                     <h4>${escapeHtml(place.title)}</h4>
                     <button type="button" class="favorite-btn ${isFav ? 'active' : ''}" 
@@ -167,7 +190,7 @@ function renderPlaces(places) {
                         ★
                     </button>
                 </div>
-                <p><strong>Kategorie:</strong> ${escapeHtml(formatCategory(place.category))}</p>
+                <p><strong>Kategorie:</strong> ${escapeHtml(categoryName)}</p>
                 <p>${escapeHtml(place.description)}</p>
                 <button type="button" class="show-map-btn">
                     Auf Karte anzeigen
@@ -175,29 +198,16 @@ function renderPlaces(places) {
             </article>
         `;
 
-        // Nur diese Texte werden von der Suche berücksichtigt (nicht die Button-Beschriftungen)
         li.querySelector("article").dataset.searchText =
-            [place.title, formatCategory(place.category), place.description].join("\n").toLowerCase();
+            [place.title, categoryName, place.description].join("\n").toLowerCase();
 
-        // Klicks per addEventListener verbinden: So werden Texte aus der Datenbank
-        // nie als JavaScript ausgeführt (auch nicht bei Anführungszeichen oder Zeilenumbrüchen)
         li.querySelector(".favorite-btn").addEventListener("click", () => toggleFavorite(place.slug));
         li.querySelector(".show-map-btn").addEventListener("click", () => {
-            openDetailsFor(place.slug, place.title, formatCategory(place.category), place.description, place.image_url);
+            openDetailsFor(place.slug, place.title, categoryName, place.description, place.image_url);
         });
 
         list.appendChild(li);
     });
-}
-
-function formatCategory(cat) {
-    const map = {
-        'natur': 'Natur & Wandern',
-        'kultur': 'Kultur & Geschichte',
-        'aussicht': 'Aussichtspunkt',
-        'gastro': 'Essen & Trinken'
-    };
-    return map[cat] || cat;
 }
 
 function escapeHtml(text) {
@@ -211,7 +221,6 @@ function escapeHtml(text) {
 // FILTERUNG
 // ==========================================
 function filterPlaces() {
-    // Bei einem Ladefehler bleibt die Fehlermeldung stehen
     if (ladefehler) return;
 
     const query = (document.getElementById("search").value || "").toLowerCase().trim();
@@ -258,81 +267,49 @@ function filterPlaces() {
 const addPlaceForm = document.getElementById("add-place-form");
 const formMessage = document.getElementById("form-message");
 
-// Zeigt eine Meldung unter dem Formular an
 function zeigeMeldung(text, typ) {
-    formMessage.textContent = text;
-    formMessage.className = typ; // "success" oder "error"
-}
-
-addPlaceForm.addEventListener("submit", async function(event) {
-    event.preventDefault();
-
-    // Werte aus dem Formular holen
-    const title = document.getElementById("place-title").value.trim();
-    const category = document.getElementById("place-category").value;
-    const description = document.getElementById("place-description").value.trim();
-    const latitude = parseFloat(document.getElementById("place-lat").value);
-    const longitude = parseFloat(document.getElementById("place-lng").value);
-
-    // Eingaben prüfen
-    const fehler = [];
-
-    if (title.length < 2) {
-        fehler.push("Der Name muss mindestens 2 Zeichen lang sein.");
-    }
-    if (category === "") {
-        fehler.push("Bitte eine Kategorie wählen.");
-    }
-    if (description.length < 5) {
-        fehler.push("Die Beschreibung muss mindestens 5 Zeichen lang sein.");
-    }
-    if (isNaN(latitude) || latitude < -90 || latitude > 90) {
-        fehler.push("Der Breitengrad muss eine Zahl zwischen -90 und 90 sein.");
-    }
-    if (isNaN(longitude) || longitude < -180 || longitude > 180) {
-        fehler.push("Der Längengrad muss eine Zahl zwischen -180 und 180 sein.");
-    }
-
-    // Bei Fehlern abbrechen, die Eingaben bleiben stehen
-    if (fehler.length > 0) {
-        zeigeMeldung(fehler.join(" "), "error");
+    if (!formMessage) {
+        alert(text);
         return;
     }
+    formMessage.textContent = text;
+    formMessage.className = typ;
+}
 
-    // Daten an den Server schicken
-    const placeData = {
-        title: title,
-        category: category,
-        description: description,
-        latitude: latitude,
-        longitude: longitude
-    };
+if (addPlaceForm) {
+    addPlaceForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
 
-    try {
-        const response = await fetch("/api/places", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(placeData)
-        });
+        const formData = new FormData(addPlaceForm);
+        const categoryId = document.getElementById("place-category").value;
+        formData.set("category_id", categoryId);
 
-        const result = await response.json();
+        try {
+            const response = await fetch("/api/places", {
+                method: "POST",
+                body: formData // Sendet Multipart-Formdata inkl. Bilddatei
+            });
 
-        if (response.ok) {
-            zeigeMeldung("Der Ort wurde erfolgreich gespeichert!", "success");
-            addPlaceForm.reset();
-            loadPlacesFromAPI();
-        } else if (result.errors) {
-            zeigeMeldung(result.errors.join(" "), "error");
-        } else {
-            zeigeMeldung("Der Ort konnte nicht gespeichert werden.", "error");
+            const result = await response.json();
+
+            if (response.ok && result.success) {
+                zeigeMeldung("Der Ort wurde erfolgreich gespeichert!", "success");
+                addPlaceForm.reset();
+                loadPlacesFromAPI();
+            } else if (result.errors) {
+                zeigeMeldung(result.errors.join(" "), "error");
+            } else {
+                zeigeMeldung(result.error || "Der Ort konnte nicht gespeichert werden.", "error");
+            }
+        } catch (error) {
+            console.error(error);
+            zeigeMeldung("Es ist ein Fehler aufgetreten. Ist der Server gestartet?", "error");
         }
-    } catch (error) {
-        console.error(error);
-        zeigeMeldung("Es ist ein Fehler aufgetreten. Ist der Server gestartet?", "error");
-    }
-});
+    });
+}
 
 // Beim Laden der Seite Daten holen
 document.addEventListener("DOMContentLoaded", () => {
+    loadCategoriesFromAPI();
     loadPlacesFromAPI();
 });
