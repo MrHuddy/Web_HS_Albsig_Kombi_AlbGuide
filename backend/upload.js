@@ -28,7 +28,9 @@ const fileFilter = (req, file, cb) => {
     if (allowedMimeTypes.includes(file.mimetype)) {
         cb(null, true);
     } else {
-        cb(new Error('Ungültiger Dateityp! Es sind nur JPEG, PNG, WEBP und GIF erlaubt.'), false);
+                const error = new Error('Ungültiger Dateityp! Es sind nur JPEG, PNG, WEBP und GIF erlaubt.');
+        error.code = 'INVALID_FILE_TYPE';
+        cb(error, false);
     }
 };
 
