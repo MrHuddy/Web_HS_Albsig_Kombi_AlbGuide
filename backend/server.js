@@ -8,14 +8,13 @@ const app = express();
 const PORT = 8000; // Hinweis: Port 8000 fürs Backend (Dozentenanforderung)
 
 // Middlewares
-app.use(cors());
+app.use(cors({ origin: "http://localhost:3000" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Statische Ordner freigeben (für hochgeladene Bilder)
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.use("/img", express.static(path.join(__dirname, "img")));
-app.use(express.static(__dirname)); // Liefert Frontend aus, falls noch nicht getrennt
+
 
 // -------------------------------------------------------------
 // REST-API: GET /api/categories (Alle Kategorien für Dropdowns)
