@@ -1,7 +1,8 @@
 const express = require("express");
 const path = require("path");
 const cors = require("cors");
-const db = require("./database"); // Verwendet die neue normalisierte DB aus database.js
+const PlacesDAO = require("./dao/PlacesDAO");
+const CategoriesDAO = require("./dao/CategoriesDAO");
 const upload = require("./upload"); // Multer Upload für kollisionssichere Bilder
 
 const app = express();
@@ -21,7 +22,7 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 // -------------------------------------------------------------
 app.get("/api/categories", (req, res) => {
     try {
-        const categories = db.prepare("SELECT * FROM categories ORDER BY id ASC").all();
+        const categories = CategoriesDAO.findAll();
         res.json(categories);
     } catch (error) {
         console.error("Fehler bei GET /api/categories:", error);
@@ -34,13 +35,7 @@ app.get("/api/categories", (req, res) => {
 // -------------------------------------------------------------
 app.get("/api/places", (req, res) => {
     try {
-        const query = `
-            SELECT places.*, categories.name as category_name, categories.slug as category_slug
-            FROM places
-            JOIN categories ON places.category_id = categories.id
-            ORDER BY places.id DESC
-        `;
-        const places = db.prepare(query).all();
+        const places = PlacesDAO.findAll();
         res.json(places);
     } catch (error) {
         console.error("Fehler bei GET /api/places:", error);
@@ -54,12 +49,7 @@ app.get("/api/places", (req, res) => {
 app.get("/api/places/:id", (req, res) => {
     try {
         const placeId = parseInt(req.params.id, 10);
-        const place = db.prepare(`
-            SELECT places.*, categories.name as category_name, categories.slug as category_slug
-            FROM places
-            JOIN categories ON places.category_id = categories.id
-            WHERE places.id = ?
-        `).get(placeId);
+        const place = PlacesDAO.findById(placeId);
 
         if (!place) {
             return res.status(404).json({ success: false, error: "Ort nicht gefunden." });
@@ -77,13 +67,7 @@ app.get("/api/places/:id", (req, res) => {
 app.get("/api/places/byCategory/:categoryId", (req, res) => {
     try {
         const catId = parseInt(req.params.categoryId, 10);
-        const places = db.prepare(`
-            SELECT places.*, categories.name as category_name, categories.slug as category_slug
-            FROM places
-            JOIN categories ON places.category_id = categories.id
-            WHERE places.category_id = ?
-            ORDER BY places.id DESC
-        `).all(catId);
+        const places = PlacesDAO.findByCategory(catId);
 
         res.json(places);
     } catch (error) {
@@ -97,14 +81,7 @@ app.get("/api/places/byCategory/:categoryId", (req, res) => {
 // -------------------------------------------------------------
 app.get("/api/places/search/:term", (req, res) => {
     try {
-        const term = `%${req.params.term.trim()}%`;
-        const places = db.prepare(`
-            SELECT places.*, categories.name as category_name, categories.slug as category_slug
-            FROM places
-            JOIN categories ON places.category_id = categories.id
-            WHERE places.title LIKE ? OR places.description LIKE ?
-            ORDER BY places.id DESC
-        `).all(term, term);
+        const places = PlacesDAO.search(req.params.term.trim());
 
         res.json(places);
     } catch (error) {
@@ -130,7 +107,7 @@ app.post("/api/places", upload.single("image"), (req, res) => {
         if (isNaN(catIdNum)) {
             errors.push("Bitte eine gültige Kategorie auswählen.");
         } else {
-            const catExists = db.prepare("SELECT id FROM categories WHERE id = ?").get(catIdNum);
+            const catExists = CategoriesDAO.findById(catIdNum);
             if (!catExists) {
                 errors.push("Ausgewählte Kategorie existiert nicht.");
             }
@@ -166,34 +143,20 @@ app.post("/api/places", upload.single("image"), (req, res) => {
         // Bildpfad: Eindeutiger Upload-Dateipfad oder Fallback
         const finalImage = req.file ? `uploads/${req.file.filename}` : "img/EbingenBspKarte.png";
 
-        const stmt = db.prepare(`
-            INSERT INTO places (slug, title, category_id, description, latitude, longitude, image_url)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        `);
-
-        const info = stmt.run(
+                const place = PlacesDAO.create({
             slug,
-            title.trim(),
-            catIdNum,
-            description.trim(),
-            latNum,
-            lngNum,
-            finalImage
-        );
+            title: title.trim(),
+            category_id: catIdNum,
+            description: description.trim(),
+            latitude: latNum,
+            longitude: lngNum,
+            image_url: finalImage
+        });
 
         res.status(201).json({
             success: true,
             message: "Ort erfolgreich gespeichert!",
-            place: {
-                id: info.lastInsertRowid,
-                slug,
-                title: title.trim(),
-                category_id: catIdNum,
-                description: description.trim(),
-                latitude: latNum,
-                longitude: lngNum,
-                image_url: finalImage
-            }
+            place
         });
     } catch (error) {
         console.error("Fehler bei POST /api/places:", error);
