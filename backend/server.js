@@ -91,42 +91,60 @@ app.get("/api/places/search/:term", (req, res) => {
 });
 
 // -------------------------------------------------------------
+// Gemeinsame Validierung für POST und PUT
+// -------------------------------------------------------------
+function validatePlace(body) {
+    const { title, category_id, description, latitude, longitude } = body || {};
+    const errors = [];
+
+    if (!title || typeof title !== "string" || title.trim().length < 2) {
+        errors.push("Titel muss mindestens 2 Zeichen lang sein.");
+    }
+
+    const catIdNum = parseInt(category_id, 10);
+    if (isNaN(catIdNum)) {
+        errors.push("Bitte eine gültige Kategorie auswählen.");
+    } else if (!CategoriesDAO.findById(catIdNum)) {
+        errors.push("Ausgewählte Kategorie existiert nicht.");
+    }
+
+    if (!description || typeof description !== "string" || description.trim().length < 5) {
+        errors.push("Beschreibung muss mindestens 5 Zeichen lang sein.");
+    }
+
+    const latNum = parseFloat(latitude);
+    const lngNum = parseFloat(longitude);
+
+    if (isNaN(latNum) || latNum < -90 || latNum > 90) {
+        errors.push("Breitengrad (Latitude) muss zwischen -90 und 90 liegen.");
+    }
+
+    if (isNaN(lngNum) || lngNum < -180 || lngNum > 180) {
+        errors.push("Längengrad (Longitude) muss zwischen -180 und 180 liegen.");
+    }
+
+    if (errors.length > 0) {
+        return { errors };
+    }
+
+    return {
+        errors,
+        data: {
+            title: title.trim(),
+            category_id: catIdNum,
+            description: description.trim(),
+            latitude: latNum,
+            longitude: lngNum
+        }
+    };
+}
+
+// -------------------------------------------------------------
 // REST-API: POST /api/places (Neuen Ort speichern mit Bildupload)
 // -------------------------------------------------------------
 app.post("/api/places", upload.single("image"), (req, res) => {
     try {
-        const { title, category_id, description, latitude, longitude } = req.body;
-        const errors = [];
-
-        // Validierungen
-        if (!title || typeof title !== "string" || title.trim().length < 2) {
-            errors.push("Titel muss mindestens 2 Zeichen lang sein.");
-        }
-
-        const catIdNum = parseInt(category_id, 10);
-        if (isNaN(catIdNum)) {
-            errors.push("Bitte eine gültige Kategorie auswählen.");
-        } else {
-            const catExists = CategoriesDAO.findById(catIdNum);
-            if (!catExists) {
-                errors.push("Ausgewählte Kategorie existiert nicht.");
-            }
-        }
-
-        if (!description || typeof description !== "string" || description.trim().length < 5) {
-            errors.push("Beschreibung muss mindestens 5 Zeichen lang sein.");
-        }
-
-        const latNum = parseFloat(latitude);
-        const lngNum = parseFloat(longitude);
-
-        if (isNaN(latNum) || latNum < -90 || latNum > 90) {
-            errors.push("Breitengrad (Latitude) muss zwischen -90 und 90 liegen.");
-        }
-
-        if (isNaN(lngNum) || lngNum < -180 || lngNum > 180) {
-            errors.push("Längengrad (Longitude) muss zwischen -180 und 180 liegen.");
-        }
+        const { errors, data } = validatePlace(req.body);
 
         // Bei Validierungsfehlern abbrechen
         if (errors.length > 0) {
@@ -137,19 +155,15 @@ app.post("/api/places", upload.single("image"), (req, res) => {
         }
 
         // Generiere lesbaren, kollisionssicheren Slug
-        const cleanTitle = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const cleanTitle = data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
         const slug = `${cleanTitle}-${Date.now().toString().slice(-6)}`;
 
         // Bildpfad: Eindeutiger Upload-Dateipfad oder Fallback
         const finalImage = req.file ? `uploads/${req.file.filename}` : "img/EbingenBspKarte.png";
 
-                const place = PlacesDAO.create({
+        const place = PlacesDAO.create({
             slug,
-            title: title.trim(),
-            category_id: catIdNum,
-            description: description.trim(),
-            latitude: latNum,
-            longitude: lngNum,
+            ...data,
             image_url: finalImage
         });
 
@@ -164,6 +178,55 @@ app.post("/api/places", upload.single("image"), (req, res) => {
             success: false,
             error: "Datenbankfehler beim Speichern: " + error.message
         });
+    }
+});
+
+// -------------------------------------------------------------
+// REST-API: PUT /api/places/:id (Ort aktualisieren)
+// -------------------------------------------------------------
+app.put("/api/places/:id", upload.single("image"), (req, res) => {
+    try {
+        const placeId = parseInt(req.params.id, 10);
+        const existing = PlacesDAO.findById(placeId);
+
+        if (!existing) {
+            return res.status(404).json({ success: false, error: "Ort nicht gefunden." });
+        }
+
+        const { errors, data } = validatePlace(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({ success: false, errors: errors });
+        }
+
+        // Ohne neues Foto bleibt das bisherige Bild erhalten
+        const image_url = req.file ? `uploads/${req.file.filename}` : existing.image_url;
+
+        PlacesDAO.update(placeId, { ...data, image_url });
+        res.json({
+            success: true,
+            message: "Ort erfolgreich aktualisiert!",
+            place: PlacesDAO.findById(placeId)
+        });
+    } catch (error) {
+        console.error("Fehler bei PUT /api/places/:id:", error);
+        res.status(500).json({ success: false, error: "Fehler beim Aktualisieren des Ortes." });
+    }
+});
+
+// -------------------------------------------------------------
+// REST-API: DELETE /api/places/:id (Ort löschen)
+// -------------------------------------------------------------
+app.delete("/api/places/:id", (req, res) => {
+    try {
+        const placeId = parseInt(req.params.id, 10);
+
+        if (!PlacesDAO.delete(placeId)) {
+            return res.status(404).json({ success: false, error: "Ort nicht gefunden." });
+        }
+        res.json({ success: true, message: "Ort erfolgreich gelöscht!" });
+    } catch (error) {
+        console.error("Fehler bei DELETE /api/places/:id:", error);
+        res.status(500).json({ success: false, error: "Fehler beim Löschen des Ortes." });
     }
 });
 
