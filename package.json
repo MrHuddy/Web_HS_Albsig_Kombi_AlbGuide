@@ -2,9 +2,10 @@
   "name": "web",
   "version": "1.0.0",
   "description": "git remote add origin https://github.com/MrHuddy/Web_HS_Albsig_Kombi_AlbGuide.git <br> git branch -M main <br> git push -u origin main",
-  "main": "index.js",
+  "main": "backend/server.js",
   "scripts": {
-    "start": "node server.js",
+    "start:backend": "node backend/server.js",
+    "start:frontend": "node frontend/server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

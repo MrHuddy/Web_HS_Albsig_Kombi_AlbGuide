@@ -1,6 +1,7 @@
 // ==========================================
 // KONFIGURATION & FAVORITEN (COOKIES)
 // ==========================================
+const API_URL = "http://localhost:8000";
 const COOKIE_NAME = "albguide_favorites";
 const COOKIE_DAYS = 30;
 
@@ -104,7 +105,8 @@ function openDetailsFor(placeSlug, title, categoryName, description, imgSrc) {
     document.getElementById("details-category").innerHTML = `<strong>Kategorie:</strong> ${escapeHtml(categoryName)}`;
     document.getElementById("details-description").textContent = description;
     if (imgSrc) {
-        document.getElementById("details-img").src = imgSrc;
+        document.getElementById("details-img").src =
+    imgSrc.startsWith("uploads/") ? `${API_URL}/${imgSrc}` : imgSrc;
     }
 
     details.classList.remove("hidden");
@@ -131,7 +133,7 @@ function zeigeListenMeldung(text, typ = "") {
 
 async function loadCategoriesFromAPI() {
     try {
-        const response = await fetch("/api/categories");
+        const response = await fetch(`${API_URL}/api/categories`);
         if (!response.ok) return;
         const categories = await response.json();
 
@@ -153,7 +155,7 @@ async function loadCategoriesFromAPI() {
 
 async function loadPlacesFromAPI() {
     try {
-        const response = await fetch("/api/places");
+        const response = await fetch(`${API_URL}/api/places`);
         if (!response.ok) throw new Error("Fehler beim Abrufen der Orte");
 
         const places = await response.json();
@@ -285,7 +287,7 @@ if (addPlaceForm) {
         formData.set("category_id", categoryId);
 
         try {
-            const response = await fetch("/api/places", {
+            const response = await fetch(`${API_URL}/api/places`, {
                 method: "POST",
                 body: formData // Sendet Multipart-Formdata inkl. Bilddatei
             });
