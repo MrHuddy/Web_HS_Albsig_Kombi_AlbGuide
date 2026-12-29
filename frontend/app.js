@@ -131,10 +131,23 @@ function zeigeListenMeldung(text, typ = "") {
     message.hidden = text === "";
 }
 
+// Liest die Fehlermeldung des Servers aus der Antwort
+async function fehlerAusAntwort(response, ersatztext) {
+    try {
+        const result = await response.json();
+        return result.error || ersatztext;
+    } catch (e) {
+        return ersatztext;
+    }
+}
+
 async function loadCategoriesFromAPI() {
     try {
         const response = await fetch(`${API_URL}/api/categories`);
-        if (!response.ok) return;
+        if (!response.ok) {
+            zeigeMeldung(await fehlerAusAntwort(response, "Die Kategorien konnten nicht geladen werden."), "error");
+            return;
+        }
         const categories = await response.json();
 
         // 1. Formular-Dropdown befüllen
@@ -150,13 +163,19 @@ async function loadCategoriesFromAPI() {
         }
     } catch (err) {
         console.error("Fehler beim Laden der Kategorien:", err);
+        zeigeMeldung("Die Kategorien konnten nicht geladen werden. Ist der Server gestartet?", "error");
     }
 }
 
 async function loadPlacesFromAPI() {
     try {
         const response = await fetch(`${API_URL}/api/places`);
-        if (!response.ok) throw new Error("Fehler beim Abrufen der Orte");
+                if (!response.ok) {
+            ladefehler = true;
+            document.getElementById("places-list").innerHTML = "";
+            zeigeListenMeldung(await fehlerAusAntwort(response, "Die Orte konnten nicht geladen werden."), "error");
+            return;
+        }
 
         const places = await response.json();
         ladefehler = false;

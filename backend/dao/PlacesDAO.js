@@ -25,6 +25,11 @@ const PlacesDAO = {
         return db.prepare(`${SELECT_PLACES} WHERE places.title LIKE ? OR places.description LIKE ? ORDER BY places.id DESC`).all(like, like);
     },
 
+        findByTitle(title) {
+        return db.prepare("SELECT id FROM places WHERE title = ? COLLATE NOCASE").get(title);
+    },
+
+
     create(placeData) {
         const info = db.prepare(`
             INSERT INTO places (slug, title, category_id, description, latitude, longitude, image_url)

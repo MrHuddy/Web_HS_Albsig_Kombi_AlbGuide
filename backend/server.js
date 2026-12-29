@@ -3,6 +3,7 @@ const path = require("path");
 const cors = require("cors");
 const PlacesDAO = require("./dao/PlacesDAO");
 const CategoriesDAO = require("./dao/CategoriesDAO");
+const { sendError, handleError, errorMiddleware } = require("./errors");
 const upload = require("./upload"); // Multer Upload für kollisionssichere Bilder
 
 const app = express();
@@ -24,9 +25,8 @@ app.get("/api/categories", (req, res) => {
     try {
         const categories = CategoriesDAO.findAll();
         res.json(categories);
-    } catch (error) {
-        console.error("Fehler bei GET /api/categories:", error);
-        res.status(500).json({ success: false, error: "Fehler beim Laden der Kategorien." });
+        } catch (error) {
+        handleError(res, error, "Fehler beim Laden der Kategorien.");
     }
 });
 
@@ -38,8 +38,7 @@ app.get("/api/places", (req, res) => {
         const places = PlacesDAO.findAll();
         res.json(places);
     } catch (error) {
-        console.error("Fehler bei GET /api/places:", error);
-        res.status(500).json({ success: false, error: "Interner Serverfehler beim Laden der Orte." });
+        handleError(res, error, "Fehler beim Laden der Orte.");
     }
 });
 
@@ -52,12 +51,11 @@ app.get("/api/places/:id", (req, res) => {
         const place = PlacesDAO.findById(placeId);
 
         if (!place) {
-            return res.status(404).json({ success: false, error: "Ort nicht gefunden." });
+            return sendError(res, 404, "NOT_FOUND", "Ort nicht gefunden.");
         }
         res.json(place);
     } catch (error) {
-        console.error("Fehler bei GET /api/places/:id:", error);
-        res.status(500).json({ success: false, error: "Fehler beim Abrufen des Ortes." });
+        handleError(res, error, "Fehler beim Abrufen des Ortes.");
     }
 });
 
@@ -71,8 +69,7 @@ app.get("/api/places/byCategory/:categoryId", (req, res) => {
 
         res.json(places);
     } catch (error) {
-        console.error("Fehler bei GET /api/places/byCategory:", error);
-        res.status(500).json({ success: false, error: "Fehler beim Filtern nach Kategorie." });
+        handleError(res, error, "Fehler beim Filtern nach Kategorie.");
     }
 });
 
@@ -85,8 +82,7 @@ app.get("/api/places/search/:term", (req, res) => {
 
         res.json(places);
     } catch (error) {
-        console.error("Fehler bei GET /api/places/search:", error);
-        res.status(500).json({ success: false, error: "Fehler bei der Suche." });
+        handleError(res, error, "Fehler bei der Suche.");
     }
 });
 
@@ -148,10 +144,11 @@ app.post("/api/places", upload.single("image"), (req, res) => {
 
         // Bei Validierungsfehlern abbrechen
         if (errors.length > 0) {
-            return res.status(400).json({
-                success: false,
-                errors: errors
-            });
+            return sendError(res, 400, "VALIDATION_ERROR", errors.join(" "), errors);
+        }
+
+        if (PlacesDAO.findByTitle(data.title)) {
+            return sendError(res, 409, "DUPLICATE_ENTRY", "Ein Ort mit diesem Namen existiert bereits.");
         }
 
         // Generiere lesbaren, kollisionssicheren Slug
@@ -173,11 +170,7 @@ app.post("/api/places", upload.single("image"), (req, res) => {
             place
         });
     } catch (error) {
-        console.error("Fehler bei POST /api/places:", error);
-        res.status(500).json({
-            success: false,
-            error: "Datenbankfehler beim Speichern: " + error.message
-        });
+        handleError(res, error, "Fehler beim Speichern des Ortes.");
     }
 });
 
@@ -190,12 +183,17 @@ app.put("/api/places/:id", upload.single("image"), (req, res) => {
         const existing = PlacesDAO.findById(placeId);
 
         if (!existing) {
-            return res.status(404).json({ success: false, error: "Ort nicht gefunden." });
+            return sendError(res, 404, "NOT_FOUND", "Ort nicht gefunden.");
         }
 
         const { errors, data } = validatePlace(req.body);
         if (errors.length > 0) {
-            return res.status(400).json({ success: false, errors: errors });
+            return sendError(res, 400, "VALIDATION_ERROR", errors.join(" "), errors);
+        }
+
+        const sameTitle = PlacesDAO.findByTitle(data.title);
+        if (sameTitle && sameTitle.id !== placeId) {
+            return sendError(res, 409, "DUPLICATE_ENTRY", "Ein Ort mit diesem Namen existiert bereits.");
         }
 
         // Ohne neues Foto bleibt das bisherige Bild erhalten
@@ -208,8 +206,7 @@ app.put("/api/places/:id", upload.single("image"), (req, res) => {
             place: PlacesDAO.findById(placeId)
         });
     } catch (error) {
-        console.error("Fehler bei PUT /api/places/:id:", error);
-        res.status(500).json({ success: false, error: "Fehler beim Aktualisieren des Ortes." });
+        handleError(res, error, "Fehler beim Aktualisieren des Ortes.");
     }
 });
 
@@ -221,14 +218,17 @@ app.delete("/api/places/:id", (req, res) => {
         const placeId = parseInt(req.params.id, 10);
 
         if (!PlacesDAO.delete(placeId)) {
-            return res.status(404).json({ success: false, error: "Ort nicht gefunden." });
+            return sendError(res, 404, "NOT_FOUND", "Ort nicht gefunden.");
         }
         res.json({ success: true, message: "Ort erfolgreich gelöscht!" });
     } catch (error) {
-        console.error("Fehler bei DELETE /api/places/:id:", error);
-        res.status(500).json({ success: false, error: "Fehler beim Löschen des Ortes." });
+        handleError(res, error, "Fehler beim Löschen des Ortes.");
     }
 });
+
+// Unbekannte API-Adressen und alle übrigen Fehler
+app.use("/api", (req, res) => sendError(res, 404, "NOT_FOUND", "Diese API-Adresse gibt es nicht."));
+app.use(errorMiddleware);
 
 // Server starten
 app.listen(PORT, () => {
